@@ -5,7 +5,7 @@ import { Bloom, EffectComposer, N8AO, ToneMapping, Vignette } from "@react-three
 import { ToneMappingMode } from "postprocessing";
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { eliseModel, eliseCasualModel, eliseSwimsuitModel, bedroomModel, livingRoomModel, washroomModel, storeModel, cashierModel, outfitPajamas, outfitSwimsuit, outfitCasual } from "./assets";
+import { eliseModel, eliseCasualModel, eliseSwimsuitModel, bedroomModel, livingRoomModel, washroomModel, storeModel, cashierModel, outfitPajamas, outfitSwimsuit, outfitCasual, loadingAnimation } from "./assets";
 import { addJiggleBones, stepJiggle } from "./jiggle";
 import { FridgeScene, frameFridgeScene } from "./FridgeScene";
 import { ClosetScene, frameClosetScene } from "./ClosetScene";
@@ -794,8 +794,20 @@ export function Game() {
         X 0.00   Y 0.00   Z 0.00
       </div>
       {!ready && (
-        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-background text-sm text-muted-foreground">
-          Loading the rooms…
+        <div
+          data-testid="loading-screen"
+          role="status"
+          aria-label="Loading"
+          className="pointer-events-none absolute inset-0 z-20 bg-black"
+        >
+          <img
+            src={loadingAnimation.url}
+            alt=""
+            width={2048}
+            height={736}
+            fetchPriority="high"
+            className="absolute right-4 bottom-4 h-auto w-[min(24rem,55vw)] sm:right-6 sm:bottom-6"
+          />
         </div>
       )}
       <div

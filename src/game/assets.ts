@@ -5,6 +5,8 @@ const file = (path: string, version = 1) => ({ url: `${path}?v=${version}` });
 
 export const titleModel = file("/models/title_screen.glb");
 export const titleLogo = file("/title/elise_quest_title.webp");
+// Animated; plays on the black screen while the rooms load.
+export const loadingAnimation = file("/title/loading.webp");
 
 export const eliseModel = file("/models/elise_v2.glb"); // pajamas
 export const eliseSwimsuitModel = file("/models/elise_v2_b.glb");

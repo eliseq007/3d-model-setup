@@ -3,15 +3,15 @@
   "capability": "code",
   "source": "GitHub makise5200/3d-model-setup (a Lovable TanStack Start project, same template revision): React Three Fiber game on the single route /, rules in src/game/sim, vitest tests",
   "outcome": "migrate",
-  "status": "pending",
+  "status": "verified",
   "next_action": null
  },
  {
   "capability": "3d model assets",
   "source": "GitHub makise5200/3d-model-setup: 11 models, 3 outfit pictures and the title image, plain files under public/",
   "outcome": "migrate",
-  "status": "pending",
-  "next_action": "check that each file is served and the game loads them"
+  "status": "verified",
+  "next_action": null
  },
  {
   "capability": "schema",
@@ -71,9 +71,9 @@
  },
  {
   "capability": "verification",
-  "source": "build, unit tests and a browser check of the title screen and first room",
+  "source": "build, 50 unit tests, and a browser run from the title screen through Play to the first room with every file served",
   "outcome": "verify",
-  "status": "pending",
-  "next_action": "run checks"
+  "status": "verified",
+  "next_action": null
  }
 ]

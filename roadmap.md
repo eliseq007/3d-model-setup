@@ -15,3 +15,4 @@
 - [x] Title screen with Play and Options; Options opens an empty box for now
 - [x] The "Elise Quest" title image on the title screen
 - [ ] Interaction areas 0.25 wider
+- [x] The loading screen is plain black with the loading animation at the bottom right

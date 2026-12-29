@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Game } from "@/game/Game";
 import { TitleScreen } from "@/game/TitleScreen";
+import { loadingAnimation } from "@/game/assets";
 
 export const Route = createFileRoute("/")({
   ssr: false,
@@ -20,5 +21,10 @@ export const Route = createFileRoute("/")({
 
 function Home() {
   const [playing, setPlaying] = useState(false);
+  // Fetch the loading animation while the title shows, so it plays the moment Play is pressed.
+  useEffect(() => {
+    const img = new Image();
+    img.src = loadingAnimation.url;
+  }, []);
   return playing ? <Game /> : <TitleScreen onPlay={() => setPlaying(true)} />;
 }
