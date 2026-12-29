@@ -9,6 +9,8 @@ import { eliseModel, eliseCasualModel, eliseSwimsuitModel, bedroomModel, livingR
 import { addJiggleBones, stepJiggle } from "./jiggle";
 import { FridgeScene, frameFridgeScene } from "./FridgeScene";
 import { ClosetScene, frameClosetScene } from "./ClosetScene";
+import { Friend, frameFriendScene } from "./Friend";
+import { createFriend, friendBusy, skipFriend, stepFriend, visit, type Friend as FriendState } from "./sim/friend";
 import {
   CLOSET,
   OUTFITS,
@@ -17,8 +19,10 @@ import {
   canOpenCloset,
   chooseOutfit,
   closeCloset,
+  closetClipPlaying,
   createCloset,
   openCloset,
+  skipCloset,
   stepCloset,
 } from "./sim/closet";
 import { ROOM_SCALE, type RoomId } from "./sim/collision";
@@ -43,6 +47,7 @@ import {
   payCashier,
   refuseCloset,
   refuseGoingOut,
+  skipFridgeScene,
   stepFridgeScene,
   type Story,
 } from "./sim/story";
@@ -158,6 +163,8 @@ interface GameState {
   nearCashier: boolean;
   /** The closet clips and the outfit she picked. */
   closet: Closet;
+  /** Aly, who waits on the sofa when Elise comes home. */
+  friend: FriendState;
   /** The bedroom's closed closet, hidden while the clips show their own. */
   wardrobe: THREE.Object3D | null;
   /** How far the hold-E bar has filled. */
@@ -167,7 +174,7 @@ interface GameState {
   snapCamera: boolean;
   /** The living room's closed fridge, hidden while the clip shows its own. */
   fridge: THREE.Object3D | null;
-  loaded: { bedroom: boolean; living: boolean; washroom: boolean; store: boolean; player: boolean; cashier: boolean; fridgeScene: boolean; closetScene: boolean };
+  loaded: { bedroom: boolean; living: boolean; washroom: boolean; store: boolean; player: boolean; cashier: boolean; friend: boolean; fridgeScene: boolean; closetScene: boolean };
 }
 
 useGLTF.preload(eliseModel.url);
@@ -320,6 +327,7 @@ function Stepper({
   onFridgeOpen,
   onClosetOpen,
   onClosetFade,
+  onCutscene,
 }: {
   game: GameState;
   onReady: () => void;
@@ -333,7 +341,10 @@ function Stepper({
   onClosetOpen: () => void;
   /** True when the closet doors have shut and the screen should go black; false when it may clear. */
   onClosetFade: (dark: boolean) => void;
+  /** True when a cutscene that can be skipped starts, false when it ends. */
+  onCutscene: (playing: boolean) => void;
 }) {
+  const skippable = useRef(false);
   const closetPhase = useRef(game.closet.phase);
   const inScene = useRef(false);
   const shown = useRef("");
@@ -352,10 +363,17 @@ function Stepper({
     }
     const fridgeScene = game.story.fridgeScene !== null;
     const closetScene = game.closet.phase !== "closed";
-    const scene = fridgeScene || closetScene;
+    stepFriend(game.friend, Math.min(rawDelta, 0.25));
+    const friendScene = friendBusy(game.friend);
+    const scene = fridgeScene || closetScene || friendScene;
+    const canSkip = fridgeScene || closetClipPlaying(game.closet) || friendScene;
+    if (canSkip !== skippable.current) {
+      skippable.current = canSkip;
+      onCutscene(canSkip);
+    }
     if (game.fridge) game.fridge.visible = !fridgeScene;
     if (game.wardrobe) game.wardrobe.visible = !closetScene;
-    // She stands still while a door opens, while she is talking and during the fridge clip.
+    // She stands still while a door opens, while she is talking and during a cutscene.
     const locked = game.travelling || game.story.line !== null || scene;
     const input = locked ? { fwd: 0, strafe: 0, sprint: false } : {
       fwd: (k.has("KeyW") || k.has("ArrowUp") ? 1 : 0) - (k.has("KeyS") || k.has("ArrowDown") ? 1 : 0),
@@ -393,6 +411,7 @@ function Stepper({
     state.camera.lookAt(CAM_TARGET);
     if (fridgeScene) frameFridgeScene(camera);
     else if (closetScene) frameClosetScene(camera);
+    else if (friendScene) frameFriendScene(camera);
 
     const text = `X ${p.x.toFixed(2)}   Y 0.00   Z ${p.z.toFixed(2)}`;
     if (text !== shown.current && coords.current) {
@@ -438,7 +457,7 @@ function Stepper({
       fillShown.current = fill;
     }
 
-    if (game.loaded.bedroom && game.loaded.living && game.loaded.washroom && game.loaded.store && game.loaded.player && game.loaded.cashier && game.loaded.fridgeScene && game.loaded.closetScene && frames.current < 3) {
+    if (game.loaded.bedroom && game.loaded.living && game.loaded.washroom && game.loaded.store && game.loaded.player && game.loaded.cashier && game.loaded.friend && game.loaded.fridgeScene && game.loaded.closetScene && frames.current < 3) {
       frames.current += 1;
       if (frames.current === 3) onReady();
     }
@@ -499,12 +518,13 @@ export function Game() {
       nearRamen: false,
       nearCashier: false,
       closet: createCloset(),
+      friend: createFriend(),
       wardrobe: null,
       doorHold: createDoorHold(),
       travelling: false,
       snapCamera: true,
       fridge: null,
-      loaded: { bedroom: false, living: false, washroom: false, store: false, player: false, cashier: false, fridgeScene: false, closetScene: false },
+      loaded: { bedroom: false, living: false, washroom: false, store: false, player: false, cashier: false, friend: false, fridgeScene: false, closetScene: false },
     }),
     [],
   );
@@ -635,6 +655,22 @@ export function Game() {
     game.loaded.closetScene = true;
   }, [game]);
 
+  const friendLoaded = useCallback(() => {
+    game.loaded.friend = true;
+  }, [game]);
+
+  // The Skip button: ends whichever cutscene is playing.
+  const [cutscene, setCutscene] = useState(false);
+  const skip = () => {
+    if (skipFridgeScene(game.story)) {
+      setLine(currentLine(game.story));
+      setQuests(game.story.quests.map((q) => ({ ...q })));
+    } else if (closetClipPlaying(game.closet)) {
+      if (skipCloset(game.closet)) setClosetOpen(true);
+    } else skipFriend(game.friend);
+    game.keys.clear();
+  };
+
   const fridgeSceneLoaded = useCallback(() => {
     game.loaded.fridgeScene = true;
   }, [game]);
@@ -677,7 +713,12 @@ export function Game() {
           game.camYaw = door.to.camYaw;
           game.snapCamera = true;
           setRoom(game.player.room);
-          if (arriveIn(game.story, game.player.room)) setQuests(game.story.quests.map((q) => ({ ...q })));
+          if (arriveIn(game.story, game.player.room)) {
+            setQuests(game.story.quests.map((q) => ({ ...q })));
+            setLine(currentLine(game.story));
+            // Home again: Aly is on the sofa.
+            if (game.story.quests.some((q) => q.id === "home" && q.done)) visit(game.friend, game.player);
+          }
         }
       }, DOOR_DARK_MS),
       setTimeout(() => {
@@ -693,7 +734,7 @@ export function Game() {
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      if (game.story.fridgeScene !== null || game.closet.phase !== "closed") return; // the clips have a fixed camera
+      if (game.story.fridgeScene !== null || game.closet.phase !== "closed" || friendBusy(game.friend)) return; // the clips have a fixed camera
       const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1);
       game.camDist = THREE.MathUtils.clamp(
         game.camDist * Math.exp(dy * ZOOM_SENSITIVITY),
@@ -721,7 +762,7 @@ export function Game() {
         dragging.current = false;
       }}
       onPointerMove={(e) => {
-        if (!dragging.current || game.story.fridgeScene !== null || game.closet.phase !== "closed") return;
+        if (!dragging.current || game.story.fridgeScene !== null || game.closet.phase !== "closed" || friendBusy(game.friend)) return;
         game.camYaw -= e.movementX * LOOK_SENSITIVITY;
         game.camPitch = THREE.MathUtils.clamp(
           game.camPitch + e.movementY * LOOK_SENSITIVITY,
@@ -748,6 +789,7 @@ export function Game() {
           onFridgeOpen={() => setLine(currentLine(game.story))}
           onClosetOpen={() => setClosetOpen(true)}
           onClosetFade={closetFade}
+          onCutscene={setCutscene}
           onReady={() => {
             if (wrap.current) wrap.current.dataset["sceneReady"] = "1";
             setReady(true);
@@ -767,6 +809,9 @@ export function Game() {
         </Suspense>
         <Suspense fallback={null}>
           <Cashier game={game} visible={room === "store" || !ready} />
+        </Suspense>
+        <Suspense fallback={null}>
+          <Friend friend={game.friend} player={game.player} warmUp={!ready} onLoaded={friendLoaded} />
         </Suspense>
         <RamenMark visible={(room === "store" && ramenWaiting) || !ready} />
         <Suspense fallback={null}>
@@ -854,6 +899,17 @@ export function Game() {
           >
             E ▸
           </span>
+        </button>
+      )}
+      {ready && cutscene && (
+        <button
+          type="button"
+          data-testid="skip"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={skip}
+          className="absolute right-4 bottom-6 z-10 cursor-pointer rounded-full border-[3px] border-dialogue-accent bg-dialogue px-5 py-1 font-soft text-sm font-bold text-dialogue-accent shadow-lg sm:right-6"
+        >
+          Skip ▸▸
         </button>
       )}
       {closetOpen && (

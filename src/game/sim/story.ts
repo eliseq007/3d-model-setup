@@ -32,6 +32,8 @@ export const CASHIER_LINES: DialogueLine[] = [
   { speaker: "Elise", text: "Yep, put it on his bill" },
   { speaker: "Cashier", text: "Sure will" },
 ];
+/** What she says when she comes home and finds Aly on the sofa. */
+export const HOME_LINES: DialogueLine[] = [{ speaker: "Elise", text: "Aly? What are you doing here" }];
 /** The quest the opening dialogue hands out. */
 export const FRIDGE_QUEST = "Check the fridge";
 /** The quests she gets once she has talked at the fridge. */
@@ -138,7 +140,7 @@ export function refuseGoingOut(s: Story): boolean {
 /**
  * She walked into a room. First arriving in the store replaces "Get to the store" with
  * "Get some food" and "Pay at the cash register"; arriving in the living room finishes
- * "Go back home". Returns true when the quests change.
+ * "Go back home", and she speaks to Aly, who is waiting there. Returns true when the quests change.
  */
 export function arriveIn(s: Story, room: RoomId): boolean {
   if (room === "store" && findQuest(s, "store")) {
@@ -151,6 +153,8 @@ export function arriveIn(s: Story, room: RoomId): boolean {
   const home = findQuest(s, "home");
   if (room === "living" && home && !home.done) {
     home.done = true;
+    s.script = HOME_LINES;
+    s.line = 0;
     return true;
   }
   return false;
@@ -243,6 +247,15 @@ export function checkFridge(s: Story, room: RoomId, x: number, z: number): boole
   quest.done = true;
   s.fridgeChecked = true;
   s.fridgeScene = 0;
+  return true;
+}
+
+/** Skip the fridge clip and what she says in it: the quests that follow are handed out at once. */
+export function skipFridgeScene(s: Story): boolean {
+  if (s.fridgeScene === null) return false;
+  s.script = FRIDGE_LINES;
+  s.line = FRIDGE_LINES.length - 1;
+  advanceDialogue(s);
   return true;
 }
 

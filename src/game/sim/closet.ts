@@ -69,6 +69,28 @@ export function stepCloset(c: Closet, dt: number): boolean {
   return false;
 }
 
+/** True while one of the two closet clips plays. */
+export function closetClipPlaying(c: Closet): boolean {
+  return c.phase === "opening" || c.phase === "closing";
+}
+
+/**
+ * Skip the clip that is playing: the opening one ends with the doors open, the closing one
+ * goes straight to the fade to black. Returns true when the outfits should appear.
+ */
+export function skipCloset(c: Closet): boolean {
+  if (c.phase === "opening") {
+    c.phase = "open";
+    c.t = CLOSET_CLIP_SECONDS;
+    return true;
+  }
+  if (c.phase === "closing") {
+    c.phase = "fading";
+    c.t = 0;
+  }
+  return false;
+}
+
 /** Pick an outfit; only possible while the closet stands open. */
 export function chooseOutfit(c: Closet, outfit: OutfitId): boolean {
   if (c.phase !== "open") return false;

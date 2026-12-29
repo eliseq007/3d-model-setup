@@ -12,6 +12,8 @@ export const eliseModel = file("/models/elise_v2.glb"); // pajamas
 export const eliseSwimsuitModel = file("/models/elise_v2_b.glb");
 export const eliseCasualModel = file("/models/elise_v2_c.glb");
 export const cashierModel = file("/models/cashier.glb");
+// Aly, the friend on the living room sofa. Clips: seated_idle, standing from seated, walking, standing_idle.
+export const friendModel = file("/models/friend.glb");
 
 export const bedroomModel = file("/models/bedroom.glb");
 export const livingRoomModel = file("/models/living_room.glb");
